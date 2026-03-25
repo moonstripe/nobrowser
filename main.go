@@ -12,6 +12,8 @@ import (
 
 	"github.com/go-rod/rod"
 	"github.com/go-rod/rod/lib/launcher"
+
+	htmltomd "github.com/JohannesKaufmann/html-to-markdown/v2"
 )
 
 type BrowserPage struct {
@@ -30,6 +32,7 @@ type BrowserRequest struct {
 type BrowserResponse struct {
 	Image       string `json:"image_base64"`
 	HtmlText    string `json:"html_text"`
+	Markdown    string `json:"markdown,omitempty"`
 	URL         string `json:"url"`
 	Error       string `json:"error,omitempty"`
 	ProcessedAt string `json:"processed_at"`
@@ -320,6 +323,7 @@ func (s *BrowserService) handleBrowse(w http.ResponseWriter, r *http.Request) {
 	var requestData struct {
 		URL      string `json:"url"`
 		WaitTime int    `json:"wait_time_seconds,omitempty"`
+		Format   string `json:"format,omitempty"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&requestData); err != nil {
@@ -350,6 +354,16 @@ func (s *BrowserService) handleBrowse(w http.ResponseWriter, r *http.Request) {
 		URL:         result.URL,
 		Error:       result.Error,
 		ProcessedAt: time.Now().Format(time.RFC3339),
+	}
+
+	// Convert HTML to markdown if requested
+	if requestData.Format == "markdown" && result.HtmlText != "" {
+		md, err := htmltomd.ConvertString(result.HtmlText)
+		if err != nil {
+			log.Printf("Markdown conversion failed: %v", err)
+		} else {
+			response.Markdown = md
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
